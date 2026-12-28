@@ -1,5 +1,7 @@
 namespace RealVirtualMachine.Hardware;
 
+using RealVirtualMachine.Enums;
+
 ///allocates and releases memory used by VM.
 public sealed class VirtualMachineManager
 {
@@ -48,9 +50,8 @@ public sealed class VirtualMachineManager
 
         int pageTableBlock = _freeSupervisorBlocks.Min;
         int[] userBlocks = ChooseRandomUserBlocks();
-        var cpu = new Cpu { PTR = (uint)pageTableBlock };
-        var mmu = new Mmu(cpu, _supervisorMemory, _userMemory);
-        var vm = new VirtualMachine(cpu, mmu, pageTableBlock, userBlocks);
+        var state = new CpuState { PTR = (uint)pageTableBlock, Mode = (byte)CpuMode.Supervisor };
+        var vm = new VirtualMachine(state, pageTableBlock, userBlocks);
 
         try
         {
@@ -113,4 +114,6 @@ public sealed class VirtualMachineManager
         }
         return candidates.Take(UserBlocksPerVirtualMachine).ToArray();
     }
+
+    public Mmu CreateMmu(Cpu cpu) => new(cpu, _supervisorMemory, _userMemory);
 }

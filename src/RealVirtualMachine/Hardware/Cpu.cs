@@ -81,4 +81,35 @@ public class Cpu
     }
 
     public void ResetFlags() => Flags = 0;
+
+    public CpuState Save() => new()
+    {
+        AX = AX,
+        BX = BX,
+        CX = CX,
+        DX = DX,
+        Flags = Flags,
+        PTR = PTR,
+        Mode = Mode,
+        IC = IC,
+        SI = SI,
+        PI = PI,
+        TI = TI
+    };
+
+    public void Restore(CpuState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        AX = state.AX;
+        BX = state.BX;
+        CX = state.CX;
+        DX = state.DX;
+        Flags = state.Flags;
+        PTR = state.PTR;
+        Mode = state.Mode;
+        IC = state.IC;
+        SI = state.SI;
+        PI = state.PI;
+        TI = state.TI;
+    }
 }

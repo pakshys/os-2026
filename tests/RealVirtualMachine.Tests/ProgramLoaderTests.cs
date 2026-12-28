@@ -30,9 +30,10 @@ public sealed class ProgramLoaderTests : IDisposable
     private static uint[] Program(uint[] data, uint[] code) =>
         [AmjTag, 0x50415631, DatTag, .. data, CodTag, .. code, EndTag];
 
-    private static uint ReadVm(VirtualMachine vm, int virtualAddress)
+    private uint ReadVm(VirtualMachine vm, int virtualAddress)
     {
-        Assert.True(vm.Mmu.TryReadWord(virtualAddress, out uint word));
+        var mmu = _manager.CreateMmu(new Cpu { PTR = vm.State.PTR });
+        Assert.True(mmu.TryReadWord(virtualAddress, out uint word));
         return word;
     }
 
@@ -50,7 +51,7 @@ public sealed class ProgramLoaderTests : IDisposable
         Assert.Equal(0x2000u, ReadVm(vm, 0x80));
         Assert.Equal(0xF000u, ReadVm(vm, 0x84));
         Assert.Equal(0u, ReadVm(vm, 0x85));
-        Assert.Equal(0x80, vm.Cpu.IC);
+        Assert.Equal(0x80, vm.State.IC);
         Assert.Equal(1, _manager.ActiveVirtualMachineCount);
     }
 
@@ -120,15 +121,17 @@ public sealed class ProgramLoaderTests : IDisposable
         // LW AX,00; LW BX,01; ADD AX,BX; SW AX,02; HALT
         _hdd.WriteProgram("ADD", Program([5, 10], [0x2000, 0x2101, 0x4010, 0x3002, 0xF000]));
         var vm = _loader.Load("ADD");
-        vm.Cpu.Mode = (byte)CpuMode.User;
-        var cycler = new CpuCycler(vm.Cpu, vm.Mmu, new Executor(vm.Cpu, vm.Mmu));
+        _realCpu.Restore(vm.State);
+        _realCpu.Mode = (byte)CpuMode.User;
+        var mmu = _manager.CreateMmu(_realCpu);
+        var cycler = new CpuCycler(_realCpu, mmu, new Executor(_realCpu, mmu));
 
         int steps = 0;
         while (cycler.Step() == CpuStepResult.Continue)
             Assert.True(++steps < 100, "Program did not halt");
 
-        Assert.Equal((byte)SupervisorInterrupt.Stop, vm.Cpu.SI);
-        Assert.Equal(0, vm.Cpu.PI);
+        Assert.Equal((byte)SupervisorInterrupt.Stop, _realCpu.SI);
+        Assert.Equal(0, _realCpu.PI);
         Assert.Equal(15u, ReadVm(vm, 0x02));
     }
 }
