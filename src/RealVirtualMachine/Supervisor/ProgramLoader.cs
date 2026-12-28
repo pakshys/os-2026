@@ -54,7 +54,7 @@ public sealed class ProgramLoader
             throw;
         }
 
-        vm.Cpu.IC = ProgramParser.CodeStartAddress;
+        vm.State = vm.State with { IC = ProgramParser.CodeStartAddress };
         return vm;
     }
 

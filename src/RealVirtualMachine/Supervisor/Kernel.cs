@@ -12,7 +12,7 @@ public sealed class Kernel
 {
     public const byte TimeQuantum = 10;
 
-    private sealed record Process(string Name, VirtualMachine Vm, CpuCycler Cycler);
+    private sealed record Process(string Name, VirtualMachine Vm);
 
     private readonly Cpu _realCpu;
     private readonly ChannelDevice _channel;
@@ -21,6 +21,8 @@ public sealed class Kernel
     private readonly TextWriter _console;
     private readonly Queue<Process> _ready = new();
     private readonly List<ProcessResult> _finished = new();
+    private readonly Mmu _mmu;
+    private readonly CpuCycler _cycler;
 
     //console = same writer as channel device screen, used for error messages and newline after PD
     public Kernel(Cpu realCpu, ChannelDevice channel, VirtualMachineManager manager, ProgramLoader loader, TextWriter? console = null)
@@ -35,6 +37,8 @@ public sealed class Kernel
         _manager = manager;
         _loader = loader;
         _console = console ?? Console.Out;
+        _mmu = manager.CreateMmu(realCpu);
+        _cycler = new CpuCycler(realCpu, _mmu, new Executor(realCpu, _mmu));
     }
 
     public int ReadyCount => _ready.Count;
@@ -44,8 +48,7 @@ public sealed class Kernel
     public void Load(string name)
     {
         var vm = _loader.Load(name);
-        var cycler = new CpuCycler(vm.Cpu, vm.Mmu, new Executor(vm.Cpu, vm.Mmu));
-        _ready.Enqueue(new Process(name, vm, cycler));
+        _ready.Enqueue(new Process(name, vm));
     }
 
     //runs until all VMs stop -> true, or until instruction limit is reached -> false
@@ -58,14 +61,15 @@ public sealed class Kernel
                 return false;
 
             var process = _ready.Peek();
-            var cpu = process.Vm.Cpu;
+            _realCpu.Restore(process.Vm.State);
 
             //new time slice
-            if (cpu.TI == 0)
-                cpu.TI = TimeQuantum;
+            if (_realCpu.TI == 0)
+                _realCpu.TI = TimeQuantum;
 
-            cpu.Mode = (byte)CpuMode.User;
-            var result = process.Cycler.Step();
+            _realCpu.Mode = (byte)CpuMode.User;
+            var result = _cycler.Step();
+            process.Vm.State = _realCpu.Save();
             executed++;
 
             if (result == CpuStepResult.Continue)
@@ -78,7 +82,7 @@ public sealed class Kernel
             }
 
             //timer ran out -> next VM (with one VM it just gets a new slice)
-            if (cpu.TI == 0)
+            if (_realCpu.TI == 0)
                 _ready.Enqueue(_ready.Dequeue());
         }
         return true;
@@ -87,7 +91,7 @@ public sealed class Kernel
     //returns false if VM was stopped. PI is checked before SI
     private bool HandleInterrupt(Process process)
     {
-        var cpu = process.Vm.Cpu;
+        var cpu = _realCpu;
 
         if (cpu.PI != 0)
         {
@@ -124,12 +128,11 @@ public sealed class Kernel
     }
 
     //GD xy / PD xy use VM block x, y is ignored. IC already points after the instruction
-    private static int IoBlock(Process process)
+    private int IoBlock(Process process)
     {
-        var vm = process.Vm;
-        vm.Mmu.TryReadWord(vm.Cpu.IC - 1, out uint word);
+        _mmu.TryReadWord(_realCpu.IC - 1, out uint word);
         Decoder.TryDecode(word, out var instruction);
-        return vm.UserMemoryBlocks[instruction.Address / Memory.WordsPerMemoryBlock];
+        return process.Vm.UserMemoryBlocks[instruction.Address / Memory.WordsPerMemoryBlock];
     }
 
     //frees VM memory and remembers how it ended

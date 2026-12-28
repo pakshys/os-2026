@@ -25,21 +25,22 @@ public sealed class VirtualMachineManagerTests
         Assert.Equal(16, vm.UserMemoryBlocks.Count);
         Assert.Equal(16, vm.UserMemoryBlocks.Distinct().Count());
         Assert.All(vm.UserMemoryBlocks, block => Assert.InRange(block, 0, 63));
-        Assert.Equal((uint)vm.PageTableBlock, vm.Cpu.PTR);
-        Assert.Equal((uint)CpuMode.Supervisor, vm.Cpu.Mode);
-        Assert.Equal(0, vm.Cpu.AX);
-        Assert.Equal(0, vm.Cpu.BX);
-        Assert.Equal(0, vm.Cpu.CX);
-        Assert.Equal(0, vm.Cpu.DX);
+        Assert.Equal((uint)vm.PageTableBlock, vm.State.PTR);
+        Assert.Equal((uint)CpuMode.Supervisor, vm.State.Mode);
+        Assert.Equal(0, vm.State.AX);
+        Assert.Equal(0, vm.State.BX);
+        Assert.Equal(0, vm.State.CX);
+        Assert.Equal(0, vm.State.DX);
         Assert.Equal(48, manager.FreeUserBlockCount);
         Assert.Equal(15, manager.FreeSupervisorBlockCount);
 
+        var mmu = manager.CreateMmu(new Cpu { PTR = vm.State.PTR });
         for (int virtualBlock = 0; virtualBlock < 16; virtualBlock++)
         {
             Assert.Equal(
                 (uint)vm.UserMemoryBlocks[virtualBlock],
                 supervisorMemory.ReadWord(vm.PageTableBlock * 16 + virtualBlock));
-            Assert.True(vm.Mmu.TryTranslate(virtualBlock * 16 + 7, out int realAddress));
+            Assert.True(mmu.TryTranslate(virtualBlock * 16 + 7, out int realAddress));
             Assert.Equal(vm.UserMemoryBlocks[virtualBlock] * 16 + 7, realAddress);
         }
 
