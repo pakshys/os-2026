@@ -6,16 +6,18 @@ public class MosKernel
 {
     private readonly Scheduler _scheduler;
 
-    public MosKernel(Cpu cpu)
+    public MosKernel(Cpu cpu, Random? random = null)
     {
         Cpu = cpu;
         _scheduler = new Scheduler(Processes, cpu);
+        Resources = new ResourceManager(Processes, random ?? Random.Shared);
+
     }
 
     public Cpu Cpu { get; }
     public ProcessTable Processes { get; } = new();
-
     public Action<ProcessDescriptor>? RunVm { get; set; }
+    public ResourceManager Resources { get; }
 
     public bool Run(int instructionLimit = int.MaxValue)
     {
