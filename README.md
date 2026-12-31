@@ -18,6 +18,8 @@ Run the command:
 
 `dotnet test`
 
+Run just the nine acceptance cases from Table 19 with `dotnet test --filter FullyQualifiedName~AcceptanceTests`. Each test uses a temporary HDD.
+
 ## Commands
 
 `dotnet run --project src/RealVirtualMachine -- <command>`
@@ -39,6 +41,7 @@ Test programs are in the `programs` folder:
 | `add.txt` | `ADD` | 5 + 10, prints `OK` if result is 15 |
 | `echo.txt` | `ECHO` | reads a line and prints it |
 | `div0.txt` | `DIV0` | division by zero error |
+| `invalid.txt` | `ADDR` | executes the instruction at FF, then fetches from 100 and raises PI = 1 |
 | `overflow.txt` | `OVFL` | overflow error |
 | `loop.txt` | `LOOP` | never halts, tests the timer |
 
