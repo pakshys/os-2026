@@ -60,6 +60,24 @@ public sealed class ResourceManagerTests
     }
 
     [Fact]
+    public void SeededUserBlockAllocationIsReproducible()
+    {
+        static int[] Allocate(int seed)
+        {
+            var processes = new ProcessTable();
+            var resources = new ResourceManager(processes, new Random(seed));
+            var owner = processes.Add("Owner", 100);
+            resources.Create(owner, ResourceName.UserMemory, true,
+                Enumerable.Range(0, 64).Select(i => new BlockData(i)).ToArray());
+            resources.Request(owner, ResourceName.UserMemory, 16);
+            return owner.Received.Select(e => ((BlockData)e.Data!).Block).ToArray();
+        }
+
+        Assert.Equal(Allocate(1234), Allocate(1234));
+        Assert.NotEqual(Allocate(1234), Allocate(5678));
+    }
+
+    [Fact]
     public void ReusableElement_IsHeldUntilReleased()
     {
         _resources.Create(_owner, ResourceName.ChannelDevice, true, [null]);
