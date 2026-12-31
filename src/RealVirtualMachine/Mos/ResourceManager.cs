@@ -2,7 +2,7 @@ namespace RealVirtualMachine.Mos;
 
 using RealVirtualMachine.Enums;
 
-public class ResourceManager(ProcessTable processes, Random random)
+public class ResourceManager(ProcessTable processes, Random random, TraceOutput? trace = null)
 {
     private readonly Dictionary<ResourceName, ResourceDescriptor> _resources = new();
     private int _nextId = 1;
@@ -33,6 +33,7 @@ public class ResourceManager(ProcessTable processes, Random random)
         ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
         var resource = Get(name);
 
+        trace?.Requested(process, name, count);
         process.Received.Clear();
         processes.SetState(process, ProcessState.Block);
         process.Waiting = (resource, count);
@@ -48,6 +49,7 @@ public class ResourceManager(ProcessTable processes, Random random)
             process.Held.RemoveAll(h => h.Element == element);
             resource.Free.Add(element);
         }
+        trace?.Released(process, name, elements.Length);
         resource.Allocator!(resource);
     }
 
@@ -92,6 +94,7 @@ public class ResourceManager(ProcessTable processes, Random random)
 
             resource.Waiting.Remove(waiter);
             process.Waiting = null;
+            trace?.Granted(process, resource.Name, count);
             processes.SetState(process, process.State == ProcessState.BlockSuspended
                 ? ProcessState.ReadySuspended
                 : ProcessState.Ready);
