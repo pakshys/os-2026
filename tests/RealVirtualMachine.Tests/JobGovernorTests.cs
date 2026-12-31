@@ -76,8 +76,7 @@ public sealed class JobGovernorTests : IDisposable
         var kernel = new MosKernel(_machine.Cpu, trace: tracing ? trace : null);
         var mmu = new Mmu(_machine.Cpu, _machine.SupervisorMemory, _machine.UserMemory);
         kernel.RunVm = new VmRunner(kernel, mmu).Run;
-        var root = kernel.Processes.Add("Start_stop", StartStop.Priority, program: new StartStop([], _machine));
-        kernel.ProcessManager.Create(root, "CheckedJob", 70, new CheckedJob(job, _machine));
+        kernel.Processes.Add("Start_stop", StartStop.Priority, program: new StartStop([job.Name], _machine));
 
         Assert.True(kernel.Run(instructionLimit: 2));
         Assert.Equal(output.ReplaceLineEndings() + Environment.NewLine, _screen.ToString());
@@ -87,21 +86,6 @@ public sealed class JobGovernorTests : IDisposable
             Assert.Contains("[CREATE]  VM#", trace.ToString());
             Assert.Contains("[DESTROY] VM#", trace.ToString());
             Assert.EndsWith($"[DESTROY] Start_stop#1{Environment.NewLine}", trace.ToString());
-        }
-    }
-
-    // Supply one already checked job in place of the JCL/Main_proc pipeline.
-    private sealed class CheckedJob(JobDescription job, RealMachine machine) : SystemProcess
-    {
-        public override IEnumerable<Syscall> Body()
-        {
-            yield return new CreateProcess("Job_Governor", JobGovernor.Priority, new JobGovernor(job, machine));
-            yield return new RequestResource(ResourceName.JobStatus);
-            var status = Assert.IsType<JobStatus>(Self.Received[0].Data);
-            Assert.Equal(new JobStatus(JobStatusKind.Finished, job.JobNumber,
-                GovernorId: Self.Children.Single().Id), status);
-            yield return new DestroyProcess(status.GovernorId!.Value);
-            yield return new ReleaseResource(ResourceName.MosEnd, new ResourceElement(Self.Id));
         }
     }
 
