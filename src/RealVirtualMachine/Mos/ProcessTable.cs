@@ -1,6 +1,7 @@
 namespace RealVirtualMachine.Mos;
 
 using RealVirtualMachine.Enums;
+using RealVirtualMachine.Hardware;
 
 public class ProcessTable
 {
@@ -20,6 +21,7 @@ public class ProcessTable
         var process = new ProcessDescriptor(_nextId++, name, priority, parent);
         if (program != null)
         {
+            process.Cpu = new CpuState { Mode = (byte)CpuMode.Supervisor };
             program.Self = process;
             process.Steps = program.Body().GetEnumerator();
         }

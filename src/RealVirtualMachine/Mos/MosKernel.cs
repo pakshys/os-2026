@@ -1,0 +1,44 @@
+namespace RealVirtualMachine.Mos;
+
+using RealVirtualMachine.Hardware;
+
+public class MosKernel
+{
+    private readonly Scheduler _scheduler;
+
+    public MosKernel(Cpu cpu)
+    {
+        Cpu = cpu;
+        _scheduler = new Scheduler(Processes, cpu);
+    }
+
+    public Cpu Cpu { get; }
+    public ProcessTable Processes { get; } = new();
+
+    public Action<ProcessDescriptor>? RunVm { get; set; }
+
+    public bool Run(int instructionLimit = int.MaxValue)
+    {
+        int executed = 0;
+        while (Processes.All.Count > 0)
+        {
+            _scheduler.Schedule();
+            var process = Processes.Current ?? throw new InvalidOperationException("No process is ready");
+
+            if (process.Steps == null)
+            {
+                if (executed >= instructionLimit)
+                    return false;
+                if (RunVm == null)
+                    throw new InvalidOperationException("RunVm is not set");
+                RunVm(process);
+                executed++;
+            }
+            else if (process.Steps.MoveNext())
+                process.Steps.Current.Execute(this, process);
+            else
+                Processes.Remove(process);
+        }
+        return true;
+    }    
+}
