@@ -9,8 +9,12 @@ public sealed class StartStopTests
     [Fact]
     public void MosEnd_ShutsEverythingDown()
     {
-        var kernel = new MosKernel(new Cpu(), new Random(1));
-        var root = kernel.Processes.Add("Start_stop", StartStop.Priority, program: new StartStop(["A"]));
+        var machine = new RealMachine(
+            new Hdd(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".txt")),
+            TextReader.Null, TextWriter.Null);
+        var kernel = new MosKernel(machine.Cpu, new Random(1));
+        var root = kernel.Processes.Add("Start_stop", StartStop.Priority,
+            program: new StartStop(["A"], machine));
 
         //stubs never finish, so everyone ends up blocked
         Assert.Throws<InvalidOperationException>(() => kernel.Run());

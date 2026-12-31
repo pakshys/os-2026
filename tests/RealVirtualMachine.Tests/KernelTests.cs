@@ -109,16 +109,18 @@ public sealed class KernelTests : IDisposable
         AssertAllMemoryFree();
     }
 
+    //GD 00; PD 00; HALT
     [Fact]
-    public void NonAsciiKeyboardInput_StopsVmWithError()
+    public void NonAsciiKeyboardInput_IsReplacedWithQuestionMarks()
     {
-        Write("IN", [], [0xD000, 0xF000]);
+        Write("IN", [], [0xD000, 0xE000, 0xF000]);
         var kernel = CreateKernel("ąčę\n");
         kernel.Load("IN");
 
-        kernel.Run();
+        Assert.True(kernel.Run());
 
-        Assert.False(kernel.Finished.Single().Halted);
+        Assert.True(kernel.Finished.Single().Halted);
+        Assert.Equal("???" + new string(' ', 61) + Environment.NewLine, _screen.ToString());
         AssertAllMemoryFree();
     }
 
