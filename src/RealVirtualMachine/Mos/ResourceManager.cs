@@ -51,6 +51,23 @@ public class ResourceManager(ProcessTable processes, Random random)
         resource.Allocator!(resource);
     }
 
+    public void CancelWait(ProcessDescriptor process)
+    {
+        process.Waiting?.Resource.Waiting.RemoveAll(w => w.Process == process);
+        process.Waiting = null;
+    }
+
+    public void ReturnHeld(ProcessDescriptor process)
+    {
+        var held = process.Held
+            .GroupBy(h => h.Resource)
+            .Select(g => (g.Key.Name, Elements: g.Select(h => h.Element).ToArray()))
+            .ToList();
+
+        foreach (var (name, elements) in held)
+            Release(process, name, elements);
+    }
+
     private void Distribute(ResourceDescriptor resource)
     {
         foreach (var waiter in resource.Waiting.ToList())

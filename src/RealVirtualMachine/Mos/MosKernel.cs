@@ -11,6 +11,7 @@ public class MosKernel
         Cpu = cpu;
         _scheduler = new Scheduler(Processes, cpu);
         Resources = new ResourceManager(Processes, random ?? Random.Shared);
+        ProcessManager = new ProcessManager(Processes, Resources);
 
     }
 
@@ -18,6 +19,7 @@ public class MosKernel
     public ProcessTable Processes { get; } = new();
     public Action<ProcessDescriptor>? RunVm { get; set; }
     public ResourceManager Resources { get; }
+    public ProcessManager ProcessManager { get; }
 
     public bool Run(int instructionLimit = int.MaxValue)
     {
