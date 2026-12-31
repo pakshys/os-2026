@@ -100,7 +100,7 @@ public sealed class Hdd
     }
 
     // Decode the eight entries in block 00 and reject invalid or overlapping allocations.
-    private static List<HddProgram> ReadDirectory(uint[] words)
+    public static List<HddProgram> ReadDirectory(uint[] words)
     {
         var result = new List<HddProgram>();
         var occupied = new bool[BlockCount];
