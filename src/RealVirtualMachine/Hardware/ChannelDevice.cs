@@ -136,7 +136,7 @@ public sealed class ChannelDevice
                 int charIndex = i + byteIndex;
                 char value = charIndex < input.Length ? input[charIndex] : ' ';
                 if (value > 0x7F)
-                    throw new InvalidDataException("Keyboard input must contain ASCII characters.");
+                    value = '?';
                 word = (word << 8) | value;
             }
             words[i / 4] = word;
@@ -154,9 +154,7 @@ public sealed class ChannelDevice
                 int value = (int)((word >> shift) & 0xFF);
                 if (value == 0)
                     return output.ToString();
-                if (value > 0x7F)
-                    throw new InvalidDataException("Screen data contains a non-ASCII byte.");
-                output.Append((char)value);
+                output.Append(value > 0x7F ? '?' : (char)value);
             }
         }
         return output.ToString();

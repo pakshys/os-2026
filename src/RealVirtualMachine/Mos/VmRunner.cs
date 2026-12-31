@@ -25,7 +25,7 @@ public sealed class VmRunner
 
         // step already switched to supervisor mode
         vm.Cpu = cpu.Save();
-        var info = new InterruptInfo(vm.Id, cpu.PI, cpu.SI, cpu.TI);
+        var info = new InterruptInfo(vm, cpu.PI, cpu.SI, cpu.TI);
         _kernel.Resources.Release(vm, ResourceName.Interrupt, new ResourceElement(vm.Id, data: info));
     }
 }

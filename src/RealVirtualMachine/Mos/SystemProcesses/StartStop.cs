@@ -2,7 +2,7 @@ namespace RealVirtualMachine.Mos;
 
 using RealVirtualMachine.Enums;
 
-public sealed class StartStop(IReadOnlyList<string> programNames) : SystemProcess
+public sealed class StartStop(IReadOnlyList<string> programNames, RealMachine machine) : SystemProcess
 {
     public const int Priority = 100;
 
@@ -24,11 +24,11 @@ public sealed class StartStop(IReadOnlyList<string> programNames) : SystemProces
             yield return new CreateResource(name, false);
 
         //permanent processes
-        yield return new CreateProcess("Read_in", 80, new ReadIn(programNames));
+        yield return new CreateProcess("Read_in", 80, new ReadIn(programNames, machine));
         yield return new CreateProcess("JCL", 75, new Jcl());
         yield return new CreateProcess("Main_proc", 70, new MainProc());
         yield return new CreateProcess("Interrupt", 90, new InterruptProcess());
-        yield return new CreateProcess("Get_Put_Data", 85, new GetPutData());
+        yield return new CreateProcess("Get_Put_Data", 85, new GetPutData(machine));
 
         yield return new RequestResource(ResourceName.MosEnd);
 

@@ -19,13 +19,13 @@ public sealed record JobStatus(
     JobStatusKind Kind, int JobNumber,
     JobDescription? Description = null, int? GovernorId = null) : ResourceData;
 
-public sealed record InterruptInfo(int VmId, byte PI, byte SI, byte TI) : ResourceData;
+public sealed record InterruptInfo(ProcessDescriptor Vm, byte PI, byte SI, byte TI) : ResourceData;
 
 // Error = None means HALT
 public sealed record FromInterrupt(ProgramInterrupt Error) : ResourceData;
 
 // input or output for a VM
-public sealed record VmIoRequest(int VmId) : ResourceData;
+public sealed record VmIoRequest(ProcessDescriptor Vm) : ResourceData;
 
 // print a message stored in a supervisor block
 public sealed record MessageIoRequest(int Block) : ResourceData;
