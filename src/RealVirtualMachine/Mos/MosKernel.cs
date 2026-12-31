@@ -6,17 +6,18 @@ public class MosKernel
 {
     private readonly Scheduler _scheduler;
 
-    public MosKernel(Cpu cpu, Random? random = null)
+    public MosKernel(Cpu cpu, Random? random = null, TextWriter? trace = null)
     {
         Cpu = cpu;
+        var tracer = trace == null ? null : new TraceOutput(trace);
+        Processes = new ProcessTable(tracer);
         _scheduler = new Scheduler(Processes, cpu);
-        Resources = new ResourceManager(Processes, random ?? Random.Shared);
+        Resources = new ResourceManager(Processes, random ?? Random.Shared, tracer);
         ProcessManager = new ProcessManager(Processes, Resources);
-
     }
 
     public Cpu Cpu { get; }
-    public ProcessTable Processes { get; } = new();
+    public ProcessTable Processes { get; }
     public Action<ProcessDescriptor>? RunVm { get; set; }
     public ResourceManager Resources { get; }
     public ProcessManager ProcessManager { get; }

@@ -65,12 +65,15 @@ public sealed class JobGovernorTests : IDisposable
     private List<ResourceElement> Free(ResourceName name) => _kernel.Resources.Get(name).Free;
 
     [Theory]
-    [InlineData(0xF000, "OK")] // HALT
-    [InlineData(0x7010, "OK\nTEST: division by zero")] // DIV AX, BX
-    public void ScheduledVmResumesAfterOutputAndFinishes(int lastInstruction, string output)
+    [InlineData(0xF000, "OK", false)] // HALT
+    [InlineData(0xF000, "OK", true)]
+    [InlineData(0x7010, "OK\nTEST: division by zero", false)] // DIV AX, BX
+    [InlineData(0x7010, "OK\nTEST: division by zero", true)]
+    public void ScheduledVmResumesAfterOutputAndFinishes(int lastInstruction, string output, bool tracing)
     {
         var job = WriteJob([0x4F4B0000], [0xE000, (uint)lastInstruction]); // PD 00
-        var kernel = new MosKernel(_machine.Cpu);
+        using var trace = new StringWriter();
+        var kernel = new MosKernel(_machine.Cpu, trace: tracing ? trace : null);
         var mmu = new Mmu(_machine.Cpu, _machine.SupervisorMemory, _machine.UserMemory);
         kernel.RunVm = new VmRunner(kernel, mmu).Run;
         var root = kernel.Processes.Add("Start_stop", StartStop.Priority, program: new StartStop([], _machine));
@@ -79,6 +82,12 @@ public sealed class JobGovernorTests : IDisposable
         Assert.True(kernel.Run(instructionLimit: 2));
         Assert.Equal(output.ReplaceLineEndings() + Environment.NewLine, _screen.ToString());
         Assert.Empty(kernel.Processes.All);
+        if (tracing)
+        {
+            Assert.Contains("[CREATE]  VM#", trace.ToString());
+            Assert.Contains("[DESTROY] VM#", trace.ToString());
+            Assert.EndsWith($"[DESTROY] Start_stop#1{Environment.NewLine}", trace.ToString());
+        }
     }
 
     // Supply one already checked job in place of the JCL/Main_proc pipeline.
