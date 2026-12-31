@@ -1,6 +1,8 @@
 namespace RealVirtualMachine.Tests;
 
 using RealVirtualMachine;
+using RealVirtualMachine.Hardware;
+using static RealVirtualMachine.Supervisor.ProgramParser;
 
 public sealed class CliTests : IDisposable
 {
@@ -38,6 +40,50 @@ public sealed class CliTests : IDisposable
 
         Assert.Equal(0, result.Code);
         Assert.Equal(Lines(expected), result.Output);
+        Assert.Empty(result.Error);
+    }
+
+    [Fact]
+    public void Run_TraceGoesToStandardErrorAndDoesNotChangeProgramOutput()
+    {
+        Import("HELO", "hello.txt");
+        var result = Run("", "run", "--trace", "HELO");
+
+        Assert.Equal(0, result.Code);
+        Assert.Equal(Lines("HELLO, WORLD!"), result.Output);
+        Assert.StartsWith("[CREATE]  Start_stop#", result.Error);
+        Assert.Contains("[REQUEST] Main_proc#", result.Error);
+        Assert.Contains("[GRANT]   Job_Governor#", result.Error);
+        Assert.Contains("[STATE]   VM#", result.Error);
+        Assert.Contains("[RELEASE] Main_proc#", result.Error);
+        Assert.EndsWith(Lines("[DESTROY] Start_stop#1"), result.Error);
+    }
+
+    [Fact]
+    public void Run_MoreThanFourJobsWaitForMemoryAndAllFinish()
+    {
+        Import("HELO", "hello.txt");
+        var result = Run("", "run", "HELO", "HELO", "HELO", "HELO", "HELO");
+
+        Assert.Equal(0, result.Code);
+        Assert.Equal(string.Concat(Enumerable.Repeat(Lines("HELLO, WORLD!"), 5)), result.Output);
+        Assert.Empty(result.Error);
+    }
+
+    [Fact]
+    public void Run_JobErrorsDoNotAbortTheBatch()
+    {
+        var hdd = new Hdd(_path);
+        hdd.WriteProgram("BAD", [AmjTag, 0x42414400, DatTag, CodTag, 0xF000]);
+        hdd.WriteProgram("OP", [AmjTag, 0x4F500000, DatTag, CodTag, 0x0000, EndTag]);
+        Import("HELO", "hello.txt");
+
+        var result = Run("", "run", "NONE", "BAD", "OP", "HELO");
+
+        Assert.Equal(0, result.Code);
+        Assert.Equal(Lines("NONE: program not found", "BAD: Missing $END.",
+            "OP: invalid instruction", "HELLO, WORLD!"), result.Output);
+        Assert.Empty(result.Error);
     }
 
     [Fact]
@@ -48,6 +94,21 @@ public sealed class CliTests : IDisposable
         var result = Run("labas\n", "run", "ECHO");
 
         Assert.Equal(Lines("labas" + new string(' ', 59)), result.Output);
+    }
+
+    [Theory]
+    [InlineData("abc", "abc")]
+    [InlineData("ąčę", "???")]
+    public void Run_KeyboardAndScreenUseTheWholeAddressedBlock(string input, string expected)
+    {
+        // GD 1F and PD 10 both refer to virtual block 1.
+        new Hdd(_path).WriteProgram("ECHO", [AmjTag, 0x4543484F, DatTag, CodTag,
+            0xD01F, 0xE010, 0xF000, EndTag]);
+
+        var result = Run(Lines(input), "run", "ECHO");
+
+        Assert.Equal(0, result.Code);
+        Assert.Equal(Lines(expected.PadRight(64)), result.Output);
     }
 
     //LOOP never halts, timer still lets HELO finish
@@ -87,23 +148,23 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
-    public void Errors_ReturnExitCodeOne()
+    public void MissingImportFile_ReturnsExitCodeOne()
     {
-        Assert.Equal(1, Run("", "run", "NONE").Code);
-        Assert.Equal(1, Run("", "hdd", "import", "X", Path.Combine(Programs, "missing.txt")).Code);
-
-        Import("HELO", "hello.txt");
-        var tooMany = Run("", "run", "HELO", "HELO", "HELO", "HELO", "HELO");
-        Assert.Equal(1, tooMany.Code);
-        Assert.NotEmpty(tooMany.Error);
+        var result = Run("", "hdd", "import", "X", Path.Combine(Programs, "missing.txt"));
+        Assert.Equal(1, result.Code);
+        Assert.NotEmpty(result.Error);
     }
 
-    [Fact]
-    public void UnknownCommand_PrintsUsage()
+    [Theory]
+    [InlineData("hello")]
+    [InlineData("run")]
+    [InlineData("run", "--trace")]
+    public void UnknownCommandOrMissingJob_PrintsUsage(params string[] args)
     {
-        var result = Run("", "hello");
+        var result = Run("", args);
 
         Assert.Equal(0, result.Code);
         Assert.Equal(Lines(Cli.Usage), result.Output);
+        Assert.Empty(result.Error);
     }
 }

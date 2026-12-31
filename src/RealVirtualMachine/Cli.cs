@@ -1,13 +1,13 @@
 namespace RealVirtualMachine;
 
 using RealVirtualMachine.Hardware;
-using RealVirtualMachine.Supervisor;
+using RealVirtualMachine.Mos;
 
 //command line: hdd commands and running programs
 public static class Cli
 {
     public const int InstructionLimit = 100_000;
-    public const string Usage = "Usage: hdd import <name> <hex-file> | hdd list | hdd read <name> | run <name> [<name>...]";
+    public const string Usage = "Usage: hdd import <name> <hex-file> | hdd list | hdd read <name> | run [--trace] <name> [<name>...]";
 
     //returns exit code: 0 ok, 1 error
     public static int Run(string[] args, TextReader input, TextWriter output, TextWriter error, string hddPath = "hdd.txt")
@@ -29,8 +29,11 @@ public static class Cli
                     foreach (uint word in new Hdd(hddPath).ReadProgram(name))
                         output.WriteLine($"{word:X8}");
                     break;
-                case ["run", .. var names] when names.Length > 0:
-                    RunPrograms(names, input, output, hddPath);
+                case ["run", .. var arguments]:
+                    var names = arguments.Where(arg => arg != "--trace").ToArray();
+                    if (names.Length == 0)
+                        goto default;
+                    RunPrograms(names, input, output, hddPath, arguments.Contains("--trace") ? error : null);
                     break;
                 default:
                     output.WriteLine(Usage);
@@ -53,20 +56,14 @@ public static class Cli
             .Select(line => Hdd.ParseWord(line.Split((char[]?)null, 2, StringSplitOptions.RemoveEmptyEntries)[0]))
             .ToArray();
 
-    //builds real machine, loads programs (max 4) and runs them until all stop
-    private static void RunPrograms(string[] names, TextReader input, TextWriter output, string hddPath)
+    private static void RunPrograms(string[] names, TextReader input, TextWriter output,
+        string hddPath, TextWriter? trace)
     {
-        var hdd = new Hdd(hddPath);
-        var userMemory = new Memory(64);
-        var supervisorMemory = new Memory(16);
-        var realCpu = new Cpu();
-        var channel = new ChannelDevice(realCpu, userMemory, supervisorMemory, hdd, input, output);
-        var manager = new VirtualMachineManager(userMemory, supervisorMemory);
-        var loader = new ProgramLoader(realCpu, supervisorMemory, hdd, channel, manager);
-        var kernel = new Kernel(realCpu, channel, manager, loader, output);
-
-        foreach (var name in names)
-            kernel.Load(name);
+        var machine = new RealMachine(new Hdd(hddPath), input, output);
+        var kernel = new MosKernel(machine.Cpu, trace: trace);
+        var mmu = new Mmu(machine.Cpu, machine.SupervisorMemory, machine.UserMemory);
+        kernel.RunVm = new VmRunner(kernel, mmu).Run;
+        kernel.Processes.Add("Start_stop", StartStop.Priority, program: new StartStop(names, machine));
 
         if (!kernel.Run(InstructionLimit))
             output.WriteLine($"Stopped after {InstructionLimit} instructions.");
