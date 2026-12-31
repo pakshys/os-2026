@@ -26,7 +26,7 @@ public sealed class StartStop(IReadOnlyList<string> programNames, RealMachine ma
         //permanent processes
         yield return new CreateProcess("Read_in", 80, new ReadIn(programNames, machine));
         yield return new CreateProcess("JCL", Jcl.Priority, new Jcl(machine));
-        yield return new CreateProcess("Main_proc", 70, new MainProc());
+        yield return new CreateProcess("Main_proc", MainProc.Priority, new MainProc(machine));
         yield return new CreateProcess("Interrupt", 90, new InterruptProcess());
         yield return new CreateProcess("Get_Put_Data", 85, new GetPutData(machine));
 

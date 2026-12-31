@@ -29,12 +29,12 @@ public sealed class JclTests : IDisposable
         var kernel = new MosKernel(_machine.Cpu, trace: _trace);
         var root = kernel.Processes.Add("Start_stop", StartStop.Priority, program: new StartStop(names, _machine));
         var collector = new CollectStatuses(kernel);
-        kernel.ProcessManager.Create(root, "Collector", 70, collector);
+        // Inspect JCL's output before Main_proc consumes it and starts the VMs.
+        kernel.ProcessManager.Create(root, "Collector", MainProc.Priority + 1, collector);
         Assert.True(kernel.Run(instructionLimit: 0));
         return collector.Statuses;
     }
 
-    // Collect the results before shutdown while Main_proc is still a placeholder.
     private sealed class CollectStatuses(MosKernel kernel) : SystemProcess
     {
         public List<JobStatus> Statuses { get; } = new();
